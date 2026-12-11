@@ -1,6 +1,9 @@
 # ASP Framework
 
-The shared code behind the ASP plugins by ClouDSP: circuit parts for the sound models, the DSP
+**ASP** stands for **Analog Simulation Project**: a series of free plugins by ClouDSP that model
+classic analog studio equipment from the circuit up.
+
+This repository is the shared code behind those plugins: circuit parts for the sound models, the DSP
 extras every plugin has (input and output trims, dry/wet mix, latency compensation, oversampling
 up to 4x), and the plugin shell and user interface they share (presets, settings, A/B compare,
 top bar, about box).
