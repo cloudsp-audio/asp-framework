@@ -10,6 +10,7 @@
 #include "ValueReadout.h"
 #include "TrimLinkController.h"
 #include "ui/about/AboutOverlay.h"
+#include "ui/about/UpdateCheck.h"
 #include "presets/PresetManager.h"
 #include "ui/presets/PresetBar.h"
 #include "ui/presets/PresetOverlay.h"
@@ -40,10 +41,13 @@ struct TopBarConfig {
   std::function<bool()> animations;
   std::function<void(bool)> setAnimations;
   std::function<void()> onSaveStartupDefaults;
-  // Looked up next to the plugin binary; empty or missing hides the Manual item.
+  // The local manual (looked up only when Manual is chosen) and the page opened when it
+  // is absent. Both empty hide the Manual item.
   juce::String manualFileName;
-  // The plugin's GitHub repository; its /releases and /issues/new pages back Check for
-  // Updates and Report a Problem. Empty hides the first and leaves the second without a link.
+  juce::String onlineManualUrl;
+  // The plugin's GitHub repository: Check for Updates (menu item and the About box's version
+  // line) asks for its newest release, Report a Problem opens its /issues/new page and the
+  // About box links to it. Empty hides the first and leaves the others without a link.
   juce::String repositoryUrl;
   // Required: the state-tree key of the trim link.
   juce::Identifier trimLinkKey;
@@ -71,6 +75,7 @@ public:
   void openHamburgerMenu();
   presets::PresetBar *getPresetBar() const { return presetBar.get(); }
   TopBarMenuLayer *getMenuLayer() const { return menuLayer.get(); }
+  void openAboutBox() { openAbout(about::AboutOverlay::Page::about); }
 
 private:
   struct PowerBinding;
@@ -97,6 +102,8 @@ private:
   juce::String systemInfoText() const;
   juce::String repositoryLink(const juce::String &path) const;
   void reportProblem();
+  void checkForUpdates();
+  void showUpdateResult(const about::UpdateResult &result);
   void openAbout(about::AboutOverlay::Page page);
   void openValueEntry(ArcKnob &knob, const char *parameterId);
   void closeValueEntryLater();
@@ -119,6 +126,8 @@ private:
   std::unique_ptr<TopBarMenuLayer> menuLayer;
   presets::PresetLookAndFeel dialogLook{theme};
   std::unique_ptr<presets::PresetOverlay> confirmOverlay;
+  juce::Component::SafePointer<presets::PresetDialog> updateCheckingNotice;
+  bool updateCheckRunning = false;
   std::unique_ptr<about::AboutOverlay> aboutOverlay;
   std::unique_ptr<ValueEntryBox> valueEntry;
   ValueReadout readout;
@@ -127,6 +136,9 @@ private:
   ArcKnob *readoutKnob = nullptr;
   const char *readoutParameterId = nullptr;
   juce::String modeLabel;
+  // Last member, so it is destroyed first: its thread is joined before anything its
+  // result callback touches goes away.
+  std::unique_ptr<about::UpdateChecker> updateChecker;
 };
 
 } // namespace analog::topbar

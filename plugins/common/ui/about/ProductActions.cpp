@@ -1,20 +1,35 @@
 #include "ProductActions.h"
 
+#include "settings/UserSettings.h"
+
 namespace analog::about {
 
+// Next to the plugin binary, then in a bundle's Contents/Resources folder, then in the
+// per-user settings folder the installer fills; the name as given, then with .pdf and .html.
 juce::File manualFile(const juce::String &fileName) {
   if (fileName.isEmpty())
     return {};
-  const auto file = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
-                        .getSiblingFile(fileName);
-  return file.existsAsFile() ? file : juce::File();
+  const auto binaryFolder =
+      juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+  juce::Array<juce::File> folders{binaryFolder};
+  if (binaryFolder.getParentDirectory().getFileName() == "Contents")
+    folders.add(binaryFolder.getSiblingFile("Resources"));
+  folders.add(settings::UserSettings::defaultFile().getParentDirectory());
+  const auto stem = fileName.containsChar('.')
+                        ? fileName.upToLastOccurrenceOf(".", false, false)
+                        : fileName;
+  for (const auto &folder : folders)
+    for (const auto &name : {fileName, stem + ".pdf", stem + ".html"})
+      if (const auto file = folder.getChildFile(name); file.existsAsFile())
+        return file;
+  return {};
 }
 
-bool hasManual(const juce::String &fileName) { return manualFile(fileName) != juce::File(); }
-
-void openManual(const juce::String &fileName) {
+void openManual(const juce::String &fileName, const juce::String &onlineUrl) {
   if (const auto file = manualFile(fileName); file != juce::File())
     file.startAsProcess();
+  else
+    openUrl(onlineUrl);
 }
 
 void openUrl(const juce::String &url) {

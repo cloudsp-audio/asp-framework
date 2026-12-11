@@ -57,6 +57,9 @@ juce::String buildSystemInfo(const SystemInfoSource &source) {
   lines.add("Sample rate: " +
             (sampleRate > 0.0 ? juce::String(juce::roundToInt(sampleRate)) + " Hz"
                               : juce::String("not set yet")));
+  const int blockSize = source.processor.getBlockSize();
+  lines.add("Block size: " +
+            (blockSize > 0 ? juce::String(blockSize) + " samples" : juce::String("not set yet")));
   lines.add("Real-time oversampling: " + juce::String(oversampling.realtimeFactor) + "x");
   lines.add("Offline oversampling: " + juce::String(oversampling.offlineFactor) + "x");
   lines.add("Real-time phase: " + topbar::phaseName(oversampling.linearPhase));

@@ -14,6 +14,7 @@ constexpr int fieldHeight = 24;
 constexpr int gap = 8;
 constexpr int buttonHeight = 28;
 constexpr int buttonWidth = 84;
+constexpr int buttonTextMargin = 16;
 constexpr float bodyFontSize = 14.0f;
 constexpr float titleFontSize = 16.0f;
 const char *const forbiddenNameCharacters = "\\/:*?\"<>|";
@@ -109,6 +110,18 @@ std::unique_ptr<PresetDialog> PresetDialog::notice(const topbar::Theme &theme,
   return dialog;
 }
 
+std::unique_ptr<PresetDialog> PresetDialog::action(const topbar::Theme &theme,
+                                                   const juce::String &title,
+                                                   const juce::String &message,
+                                                   const juce::String &actionText,
+                                                   std::function<void()> onAction) {
+  auto dialog = confirm(theme, title, message, std::move(onAction));
+  dialog->acceptButton.setButtonText(actionText);
+  dialog->cancelButton.setButtonText("Close");
+  dialog->computeLayout();
+  return dialog;
+}
+
 std::unique_ptr<PresetDialog>
 PresetDialog::newPreset(const topbar::Theme &theme, const juce::String &rootName,
                         const juce::String &initialName,
@@ -175,10 +188,15 @@ void PresetDialog::computeLayout() {
   }
   y += gap;
   rects.cancel = {width - pad - buttonWidth, y, buttonWidth, buttonHeight};
+  const int acceptWidth = std::max(
+      buttonWidth, juce::GlyphArrangement::getStringWidthInt(
+                       PresetLookAndFeel::font(topbar::Weight::regular, bodyFontSize),
+                       acceptButton.getButtonText()) +
+                       2 * buttonTextMargin);
   rects.accept = isNotice ? rects.cancel
                           : juce::Rectangle<int>(
-                                rects.cancel.getX() - gap - buttonWidth, y,
-                                buttonWidth, buttonHeight);
+                                rects.cancel.getX() - gap - acceptWidth, y,
+                                acceptWidth, buttonHeight);
   setSize(width, y + buttonHeight + pad);
 }
 

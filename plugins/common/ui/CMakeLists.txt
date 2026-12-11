@@ -78,6 +78,7 @@ add_library(analog_ui_shared STATIC
     topbar/TopBar.cpp
     about/SystemInfo.cpp
     about/ProductActions.cpp
+    about/UpdateCheck.cpp
     about/LicenceText.cpp
     about/AboutOverlay.cpp
     presets/PresetBar.cpp

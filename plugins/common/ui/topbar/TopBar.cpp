@@ -315,22 +315,27 @@ void TopBar::openHamburgerMenu() {
   }
 
   MenuSection help;
-  if (about::hasManual(config.manualFileName))
+  if (config.manualFileName.isNotEmpty() || config.onlineManualUrl.isNotEmpty())
     help.items.push_back(action(
-        "Manual", [name = config.manualFileName] { about::openManual(name); }, true));
+        "Manual",
+        [name = config.manualFileName, url = config.onlineManualUrl] {
+          about::openManual(name, url);
+        },
+        true));
   help.items.push_back(action(
       ellipsis("Report a Problem"), [this] { reportProblem(); }, true));
+  // Licences & Credits is reached from the About box.
+  help.items.push_back(
+      action("About", [this] { openAbout(about::AboutOverlay::Page::about); }, true));
+  if (config.repositoryUrl.isNotEmpty())
+    help.items.push_back(
+        action(ellipsis("Check for Updates"), [this] { checkForUpdates(); }, true));
   const auto addLink = [&](const juce::String &label, const juce::String &target) {
     if (target.isNotEmpty())
       help.items.push_back(action(label, [target] { about::openUrl(target); }, true));
   };
-  addLink(ellipsis("Check for Updates"), repositoryLink("/releases"));
   addLink("Website", about::links::websiteUrl);
-  // No donation page yet; an empty link hides the item.
-  addLink(ellipsis("Support Development"), juce::String());
-  // Licences & Credits is reached from the About box.
-  help.items.push_back(
-      action("About", [this] { openAbout(about::AboutOverlay::Page::about); }, true));
+  addLink(ellipsis("Support Development"), about::links::supportUrl);
 
   std::vector<MenuSection> sections;
   sections.push_back(std::move(settings));
@@ -410,20 +415,67 @@ juce::String TopBar::repositoryLink(const juce::String &path) const {
   return config.repositoryUrl.isEmpty() ? juce::String() : config.repositoryUrl + path;
 }
 
-// "mailto:a@b?x=y" shows as "a@b"; a web address is shown whole.
 void TopBar::reportProblem() {
-  const auto reportUrl = repositoryLink("/issues/new");
-  juce::String target = "the developer";
-  if (reportUrl.isNotEmpty())
-    target = reportUrl.startsWithIgnoreCase("mailto:")
-                 ? reportUrl.fromFirstOccurrenceOf(":", false, false).upToFirstOccurrenceOf("?", false, false)
-                 : reportUrl;
-  const auto info = systemInfoText();
-  juce::SystemClipboard::copyTextToClipboard(info);
+  const auto title =
+      "Problem report: " + config.processor->getName() + " " + about::productVersion();
+  const auto body = "What happened, and what did you expect?\n\n\n" + systemInfoText();
+  juce::SystemClipboard::copyTextToClipboard(title + "\n\n" + body);
   showDialogOverlay(presets::PresetDialog::notice(
-      dialogLook.theme, "Report a problem",
-      "System info copied. Paste it into your message to " + target + "."));
-  about::openUrl(about::reportLink(reportUrl, "Problem report: " + config.processor->getName(), info));
+      dialogLook.theme, "Report a Problem",
+      "Details copied to the clipboard. Paste them into the report if the page does not "
+      "fill in."));
+  about::openUrl(about::reportLink(repositoryLink("/issues/new"), title, body));
+}
+
+// Runs only from the menu item or the About box: nothing is sent at load or on a timer.
+void TopBar::checkForUpdates() {
+  if (confirmOverlay == nullptr) {
+    showDialogOverlay(presets::PresetDialog::notice(dialogLook.theme, "Check for Updates",
+                                                    ellipsis("Checking for updates")));
+    if (confirmOverlay != nullptr)
+      updateCheckingNotice = confirmOverlay->getDialog();
+  }
+  if (updateCheckRunning)
+    return;
+  updateCheckRunning = true;
+  updateChecker = std::make_unique<about::UpdateChecker>(
+      config.repositoryUrl, about::productVersion(),
+      [this](const about::UpdateResult &result) { showUpdateResult(result); });
+}
+
+void TopBar::showUpdateResult(const about::UpdateResult &result) {
+  using Kind = about::UpdateResult::Kind;
+  updateCheckRunning = false;
+  const auto &look = dialogLook.theme;
+  const auto title = juce::String("Check for Updates");
+  const auto openPage = [page = result.page] { about::openUrl(page); };
+  std::unique_ptr<presets::PresetDialog> dialog;
+  switch (result.kind) {
+  case Kind::newer:
+    dialog = presets::PresetDialog::action(look, title,
+                                           "Version " + result.version + " is available.",
+                                           "Open Release Page", openPage);
+    break;
+  case Kind::latest:
+    dialog = presets::PresetDialog::notice(
+        look, title, "You have the latest version (" + about::productVersion() + ").");
+    break;
+  case Kind::noRelease:
+    dialog = presets::PresetDialog::notice(look, title, "No release has been published yet.");
+    break;
+  case Kind::unreachable:
+    dialog = presets::PresetDialog::action(
+        look, title,
+        "Could not reach GitHub. Check your internet connection and try again.",
+        "Open Releases Page", openPage);
+    break;
+  }
+  // Replaces the "Checking" note if it is still open; another open dialog is left alone.
+  if (confirmOverlay == nullptr)
+    showDialogOverlay(std::move(dialog));
+  else if (updateCheckingNotice != nullptr &&
+           confirmOverlay->getDialog() == updateCheckingNotice.getComponent())
+    confirmOverlay->showDialog(std::move(dialog));
 }
 
 void TopBar::openAbout(about::AboutOverlay::Page page) {
@@ -440,6 +492,9 @@ void TopBar::openAbout(about::AboutOverlay::Page page) {
                          juce::SystemStats::getOperatingSystemName() + separator +
                          juce::String(juce::PluginHostType().getHostDescription());
   info.systemInfo = [this] { return systemInfoText(); };
+  info.repositoryUrl = config.repositoryUrl;
+  if (config.repositoryUrl.isNotEmpty())
+    info.onVersionClicked = [this] { checkForUpdates(); };
   const juce::Component::SafePointer<TopBar> self(this);
   aboutOverlay = std::make_unique<about::AboutOverlay>(
       *host, dialogLook, std::move(info), page, [self] {

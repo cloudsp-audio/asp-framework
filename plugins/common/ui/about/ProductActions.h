@@ -4,10 +4,11 @@
 
 namespace analog::about {
 
-// The manual next to the plugin binary; invalid File if the name is empty or the file is absent.
+// The local manual (see ProductActions.cpp for where it is looked for); invalid File if the
+// name is empty or no file is found.
 juce::File manualFile(const juce::String &fileName);
-bool hasManual(const juce::String &fileName);
-void openManual(const juce::String &fileName);
+// Opens the local manual if there is one, otherwise onlineUrl (nothing if that is empty).
+void openManual(const juce::String &fileName, const juce::String &onlineUrl);
 void openUrl(const juce::String &url);
 
 // RFC 6068 mailto with subject and body, or a GitHub new-issue URL with title and body;

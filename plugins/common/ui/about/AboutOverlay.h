@@ -9,8 +9,9 @@
 namespace analog::about {
 
 // Full-editor layer holding one card, either the About box or the scrollable
-// Licences & Credits text. Esc or a click outside the card closes it; the owner
-// deletes it after onClosed. Never a window of its own.
+// Licences & Credits text. The logo and company name open the website, the repository line
+// opens the repository, the version line can start the update check. Esc or a click outside the card closes it; the owner deletes it
+// after onClosed. Never a window of its own.
 class AboutOverlay : public juce::Component {
 public:
   enum class Page { about, licences };
@@ -20,6 +21,10 @@ public:
     juce::String versionLine;
     juce::String environmentLine;
     std::function<juce::String()> systemInfo;
+    // Shown as a link under the environment line; empty leaves the line out.
+    juce::String repositoryUrl;
+    // Called when the version line is clicked; empty leaves it plain text.
+    std::function<void()> onVersionClicked;
   };
 
   AboutOverlay(juce::Component &host, presets::PresetLookAndFeel &lookAndFeel,
@@ -32,6 +37,7 @@ public:
 
   void paint(juce::Graphics &g) override;
   void mouseDown(const juce::MouseEvent &event) override;
+  void mouseMove(const juce::MouseEvent &event) override;
   bool keyPressed(const juce::KeyPress &key) override;
 
 private:
@@ -41,11 +47,16 @@ private:
     juce::Colour colour;
     juce::Rectangle<int> area;
   };
+  struct Link {
+    juce::Rectangle<int> area;
+    std::function<void()> onClick;
+  };
 
   void layoutAbout();
   void layoutLicences();
   void centreCard(juce::Rectangle<int> size);
   void placeButtons(std::initializer_list<juce::TextButton *> buttons, int y);
+  const Link *linkAt(juce::Point<int> position) const;
   void copyInfo();
   void close();
 
@@ -56,6 +67,7 @@ private:
   bool closing = false;
   std::unique_ptr<juce::Drawable> mark;
   std::vector<Block> blocks;
+  std::vector<Link> linkAreas;
   juce::Rectangle<int> card;
   juce::Rectangle<int> markArea;
   juce::TextEditor licenceText;

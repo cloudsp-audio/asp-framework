@@ -2,6 +2,8 @@
 
 #include "AboutData.h"
 #include "LicenceText.h"
+#include "ProductActions.h"
+#include "ProductLinks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,6 +24,7 @@ constexpr int markHeight = 36;
 constexpr int titleHeight = 24;
 constexpr float markAspect = 119.997f / 86.998f;
 constexpr int copiedFeedbackMs = 1500;
+const char *const companyName = "ClouDSP";
 
 using topbar::Weight;
 
@@ -104,39 +107,50 @@ void AboutOverlay::centreCard(juce::Rectangle<int> size) {
              .withCentre(room.getCentre());
 }
 
+// Left to right, centred on the card.
 void AboutOverlay::placeButtons(std::initializer_list<juce::TextButton *> buttons, int y) {
-  int right = card.getRight() - pad;
+  std::vector<int> widths;
+  int total = -gap;
   for (auto *button : buttons) {
-    const int width =
-        juce::GlyphArrangement::getStringWidthInt(fontOf(Weight::regular, 14.0f),
-                                                  button->getButtonText()) +
-        32;
-    button->setBounds(right - width, y, width, buttonHeight);
-    right -= width + gap;
+    widths.push_back(juce::GlyphArrangement::getStringWidthInt(fontOf(Weight::regular, 14.0f),
+                                                               button->getButtonText()) +
+                     32);
+    total += widths.back() + gap;
+  }
+  int x = card.getCentreX() - total / 2;
+  size_t i = 0;
+  for (auto *button : buttons) {
+    button->setBounds(x, y, widths[i], buttonHeight);
+    x += widths[i++] + gap;
   }
 }
 
 void AboutOverlay::layoutAbout() {
   const int innerWidth = cardWidth - 2 * pad;
   const auto body = fontOf(Weight::regular, 13.0f);
+  const juce::String copyrightStart = juce::String::fromUTF8("\xc2\xa9 2026 ");
   const juce::String copyright =
-      juce::String::fromUTF8("\xc2\xa9 2026 ClouDSP. Free software under the GNU AGPL v3.");
+      copyrightStart + companyName + ". Free software under the GNU AGPL v3.";
+  const auto repositoryText = info.repositoryUrl.fromFirstOccurrenceOf("://", false, false);
 
   struct Row {
     juce::String text;
     juce::Font font;
     int gapBefore;
+    juce::Colour colour;
   };
-  const Row rows[] = {{info.productName, fontOf(Weight::extraBold, 20.0f), gap},
-                      {info.versionLine, body, 4},
-                      {info.environmentLine, body, 2},
-                      {copyright, body, 14}};
+  std::vector<Row> rows{{info.productName, fontOf(Weight::extraBold, 20.0f), gap, theme.dialogTitle},
+                        {info.versionLine, body, 4, theme.dialogText},
+                        {info.environmentLine, body, 2, theme.dialogText}};
+  if (repositoryText.isNotEmpty())
+    rows.push_back({repositoryText, body, 6, theme.active});
+  rows.push_back({copyright, body, 14, theme.dialogText});
 
-  int heights[std::size(rows)];
+  std::vector<int> heights;
   int textHeight = 0;
-  for (size_t i = 0; i < std::size(rows); ++i) {
-    heights[i] = wrappedHeight(rows[i].text, rows[i].font, innerWidth);
-    textHeight += rows[i].gapBefore + heights[i];
+  for (const auto &row : rows) {
+    heights.push_back(wrappedHeight(row.text, row.font, innerWidth));
+    textHeight += row.gapBefore + heights.back();
   }
   // The logo is the only thing given up when the editor is too short for it.
   const bool showMark =
@@ -150,10 +164,9 @@ void AboutOverlay::layoutAbout() {
     relativeMark = {(cardWidth - markWidth) / 2, y, markWidth, markHeight};
     y += markHeight;
   }
-  for (size_t i = 0; i < std::size(rows); ++i) {
+  for (size_t i = 0; i < rows.size(); ++i) {
     y += rows[i].gapBefore;
-    blocks.push_back({rows[i].text, rows[i].font, i == 0 ? theme.dialogTitle : theme.dialogText,
-                      {pad, y, innerWidth, heights[i]}});
+    blocks.push_back({rows[i].text, rows[i].font, rows[i].colour, {pad, y, innerWidth, heights[i]}});
     y += heights[i];
   }
   y += pad;
@@ -164,7 +177,27 @@ void AboutOverlay::layoutAbout() {
   markArea = relativeMark + origin;
   for (auto &block : blocks)
     block.area += origin;
-  placeButtons({&closeButton, &licencesButton, &copyButton}, buttonY + origin.y);
+
+  // Hit areas assume one centred line, which the fixed card width gives these rows.
+  const auto textWidth = [&body](const juce::String &text) {
+    return juce::roundToInt(std::ceil(juce::GlyphArrangement::getStringWidth(body, text)));
+  };
+  const auto opens = [](const juce::String &url) { return [url] { openUrl(url); }; };
+  const auto lineArea = [&textWidth](const Block &block) {
+    return block.area.withSizeKeepingCentre(textWidth(block.text), block.area.getHeight());
+  };
+  const auto &copyrightArea = blocks.back().area;
+  linkAreas.clear();
+  if (!markArea.isEmpty())
+    linkAreas.push_back({markArea, opens(links::websiteUrl)});
+  linkAreas.push_back({{copyrightArea.getCentreX() - textWidth(copyright) / 2 + textWidth(copyrightStart),
+                    copyrightArea.getY(), textWidth(companyName), copyrightArea.getHeight()},
+                   opens(links::websiteUrl)});
+  if (repositoryText.isNotEmpty())
+    linkAreas.push_back({lineArea(blocks[blocks.size() - 2]), opens(info.repositoryUrl)});
+  if (info.onVersionClicked)
+    linkAreas.push_back({lineArea(blocks[1]), info.onVersionClicked});
+  placeButtons({&copyButton, &licencesButton, &closeButton}, buttonY + origin.y);
 }
 
 void AboutOverlay::layoutLicences() {
@@ -173,12 +206,13 @@ void AboutOverlay::layoutLicences() {
   const int innerWidth = card.getWidth() - 2 * pad;
   const int top = card.getY() + pad;
   blocks.clear();
+  linkAreas.clear();
   blocks.push_back({juce::String::fromUTF8("Licences & Credits"), fontOf(Weight::bold, 16.0f),
                     theme.dialogTitle, {left, top, innerWidth, titleHeight}});
   const int buttonY = card.getBottom() - pad - buttonHeight;
   const int textTop = top + titleHeight + gap;
   licenceText.setBounds(left, textTop, innerWidth, buttonY - gap - textTop);
-  placeButtons({&closeButton, &backButton}, buttonY);
+  placeButtons({&backButton, &closeButton}, buttonY);
 }
 
 void AboutOverlay::paint(juce::Graphics &g) {
@@ -198,9 +232,23 @@ void AboutOverlay::paint(juce::Graphics &g) {
   }
 }
 
+const AboutOverlay::Link *AboutOverlay::linkAt(juce::Point<int> position) const {
+  for (const auto &link : linkAreas)
+    if (link.area.contains(position))
+      return &link;
+  return nullptr;
+}
+
 void AboutOverlay::mouseDown(const juce::MouseEvent &event) {
-  if (!card.contains(event.getPosition()))
+  if (const auto *link = linkAt(event.getPosition()))
+    link->onClick();
+  else if (!card.contains(event.getPosition()))
     close();
+}
+
+void AboutOverlay::mouseMove(const juce::MouseEvent &event) {
+  setMouseCursor(linkAt(event.getPosition()) != nullptr ? juce::MouseCursor::PointingHandCursor
+                                                        : juce::MouseCursor::NormalCursor);
 }
 
 bool AboutOverlay::keyPressed(const juce::KeyPress &key) {

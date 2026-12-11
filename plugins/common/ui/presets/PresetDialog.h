@@ -30,6 +30,13 @@ public:
                                               const juce::String &title,
                                               const juce::String &message);
 
+  // A message with an action button and Close.
+  static std::unique_ptr<PresetDialog> action(const topbar::Theme &theme,
+                                              const juce::String &title,
+                                              const juce::String &message,
+                                              const juce::String &actionText,
+                                              std::function<void()> onAction);
+
   // The name field starts with initialName.
   static std::unique_ptr<PresetDialog>
   newPreset(const topbar::Theme &theme, const juce::String &rootName,
