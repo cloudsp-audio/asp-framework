@@ -8,6 +8,11 @@ extras every plugin has (input and output trims, dry/wet mix, latency compensati
 up to 4x), and the plugin shell and user interface they share (presets, settings, A/B compare,
 top bar, about box).
 
+![The shared top bar with the preset browser open](plugins/docs/images/top-bar.png)
+
+*The top bar and preset browser every ASP plugin gets from this framework, shown here on ASP
+Pullteq P-A1.*
+
 This repository is not a plugin on its own. Each ASP plugin lives in its own repository and
 includes this one as a git submodule in its `framework/` folder. The first one is
 [asp-pullteq-pa1](https://github.com/cloudsp-audio/asp-pullteq-pa1).
