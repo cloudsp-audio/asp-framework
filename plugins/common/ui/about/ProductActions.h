@@ -11,7 +11,8 @@ void openManual(const juce::String &fileName);
 void openUrl(const juce::String &url);
 
 // RFC 6068 mailto with subject and body, or a GitHub new-issue URL with title and body;
-// any other URL is returned unchanged. Empty if reportUrl is empty.
-juce::String reportLink(const juce::String &subject, const juce::String &body);
+// Empty if reportUrl is empty.
+juce::String reportLink(const juce::String &reportUrl, const juce::String &subject,
+                        const juce::String &body);
 
 } // namespace analog::about

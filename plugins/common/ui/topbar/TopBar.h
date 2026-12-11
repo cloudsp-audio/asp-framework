@@ -42,6 +42,9 @@ struct TopBarConfig {
   std::function<void()> onSaveStartupDefaults;
   // Looked up next to the plugin binary; empty or missing hides the Manual item.
   juce::String manualFileName;
+  // The plugin's GitHub repository; its /releases and /issues/new pages back Check for
+  // Updates and Report a Problem. Empty hides the first and leaves the second without a link.
+  juce::String repositoryUrl;
   // Required: the state-tree key of the trim link.
   juce::Identifier trimLinkKey;
   bool trimLinkDefault = false;
@@ -92,6 +95,7 @@ private:
   juce::String animationsText() const;
   void showDialogOverlay(std::unique_ptr<presets::PresetDialog> dialog);
   juce::String systemInfoText() const;
+  juce::String repositoryLink(const juce::String &path) const;
   void reportProblem();
   void openAbout(about::AboutOverlay::Page page);
   void openValueEntry(ArcKnob &knob, const char *parameterId);

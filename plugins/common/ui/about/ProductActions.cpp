@@ -1,7 +1,5 @@
 #include "ProductActions.h"
 
-#include "ProductLinks.h"
-
 namespace analog::about {
 
 juce::File manualFile(const juce::String &fileName) {
@@ -24,8 +22,8 @@ void openUrl(const juce::String &url) {
     juce::Process::openDocument(url, {});
 }
 
-juce::String reportLink(const juce::String &subject, const juce::String &body) {
-  const juce::String base(links::reportUrl);
+juce::String reportLink(const juce::String &base, const juce::String &subject,
+                        const juce::String &body) {
   if (base.isEmpty())
     return {};
   const auto encode = [](const juce::String &text) {

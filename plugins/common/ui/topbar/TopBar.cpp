@@ -320,14 +320,14 @@ void TopBar::openHamburgerMenu() {
         "Manual", [name = config.manualFileName] { about::openManual(name); }, true));
   help.items.push_back(action(
       ellipsis("Report a Problem"), [this] { reportProblem(); }, true));
-  const auto addLink = [&](const juce::String &label, const char *url) {
-    const juce::String target(url);
+  const auto addLink = [&](const juce::String &label, const juce::String &target) {
     if (target.isNotEmpty())
       help.items.push_back(action(label, [target] { about::openUrl(target); }, true));
   };
-  addLink(ellipsis("Check for Updates"), about::links::updatesUrl);
+  addLink(ellipsis("Check for Updates"), repositoryLink("/releases"));
   addLink("Website", about::links::websiteUrl);
-  addLink(ellipsis("Support Development"), about::links::supportUrl);
+  // No donation page yet; an empty link hides the item.
+  addLink(ellipsis("Support Development"), juce::String());
   // Licences & Credits is reached from the About box.
   help.items.push_back(
       action("About", [this] { openAbout(about::AboutOverlay::Page::about); }, true));
@@ -406,9 +406,13 @@ juce::String TopBar::systemInfoText() const {
                                  config.uiScalePercent ? config.uiScalePercent() : 100, gpu});
 }
 
+juce::String TopBar::repositoryLink(const juce::String &path) const {
+  return config.repositoryUrl.isEmpty() ? juce::String() : config.repositoryUrl + path;
+}
+
 // "mailto:a@b?x=y" shows as "a@b"; a web address is shown whole.
 void TopBar::reportProblem() {
-  const juce::String reportUrl(about::links::reportUrl);
+  const auto reportUrl = repositoryLink("/issues/new");
   juce::String target = "the developer";
   if (reportUrl.isNotEmpty())
     target = reportUrl.startsWithIgnoreCase("mailto:")
@@ -419,7 +423,7 @@ void TopBar::reportProblem() {
   showDialogOverlay(presets::PresetDialog::notice(
       dialogLook.theme, "Report a problem",
       "System info copied. Paste it into your message to " + target + "."));
-  about::openUrl(about::reportLink("Problem report: " + config.processor->getName(), info));
+  about::openUrl(about::reportLink(reportUrl, "Problem report: " + config.processor->getName(), info));
 }
 
 void TopBar::openAbout(about::AboutOverlay::Page page) {
