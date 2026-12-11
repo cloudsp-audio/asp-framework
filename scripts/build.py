@@ -31,7 +31,7 @@ def main():
     configure = ["cmake", "-S", str(ROOT), "-B", str(BUILD_DIR), "-DCMAKE_BUILD_TYPE=Release"]
     configure.append(f"-DASP_BUILD_TESTS={'ON' if arguments.tests else 'OFF'}")
     run(configure + arguments.cmake_arguments)
-    run(["cmake", "--build", str(BUILD_DIR), "--config", "Release", "--parallel"])
+    run(["cmake", "--build", str(BUILD_DIR), "--config", "Release", "--parallel", "4"])
 
     plugins = [p for p in BUILD_DIR.rglob("*") if p.suffix in (".vst3", ".clap", ".component")
                and "_artefacts" in str(p) and not any(q.suffix == ".vst3" for q in p.parents)]
