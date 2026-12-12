@@ -95,9 +95,8 @@ juce::String latencyText(int samples, double sampleRate) {
 juce::String diagnosticsText(const OversamplingDiagnosticsView &d,
                              double sampleRate) {
   juce::StringArray lines;
-  if (d.offlineMode)
-    lines.add("Rendering offline at " + factorText(d.activeFactor));
-  lines.add("Latency: " + latencyText(d.reportedLatencySamples, sampleRate));
+  lines.add("Real-time latency: " +
+            latencyText(d.realtimeLatencySamples, sampleRate));
   if (d.hasOfflinePass && !d.offlinePassRunning)
     lines.add("Last offline render: " + juce::String(d.lastOfflinePassSeconds, 1) +
               " s at " + factorText(d.lastOfflinePassFactor));

@@ -17,7 +17,7 @@ This repository is not a plugin on its own. Each ASP plugin lives in its own rep
 includes this one as a git submodule in its `framework/` folder. The first one is
 [asp-pullteq-pa1](https://github.com/cloudsp-audio/asp-pullteq-pa1).
 
-Version: 0.1.0
+Version: 1.0.0
 
 ## What is inside
 

@@ -41,6 +41,23 @@ bool allFinite(const float *const *io, int numChannels, int numSamples) noexcept
     return true;
 }
 
+// Far above any real audio (+600 dBFS) and far below the level that overflows the halfbands
+// (measured: between 1e38 and the largest float).
+constexpr float maxInputMagnitude = 1.0e30f;
+
+bool zeroUnusableInput(float *const *io, int numChannels, int numSamples) noexcept {
+    bool found = false;
+    for (int channel = 0; channel < numChannels; ++channel) {
+        for (int i = 0; i < numSamples; ++i) {
+            if (!(std::abs(io[channel][i]) <= maxInputMagnitude)) { // true for NaN too
+                io[channel][i] = 0.0f;
+                found = true;
+            }
+        }
+    }
+    return found;
+}
+
 // Base-rate samples for the halfbands to ring down from +120 dBFS to below the smallest normal
 // float, where flush-to-zero makes the output exactly 0. A HIIR allpass section in z^-2 with
 // coefficient a has poles of radius |a| per sample at its stage's low rate, so stage k (0 =
@@ -495,19 +512,25 @@ void OversampledDevice::finishSegment(int numSamples) noexcept {
 }
 
 // Upsample -> device at N x -> downsample -> base-rate pad. in and out may be the same buffers.
-void OversampledDevice::runPath(int instanceIndex, LatencyPad &pad, const float *const *in,
+// Above 1x, samples in `in` that are NaN or beyond maxInputMagnitude are overwritten with 0.
+void OversampledDevice::runPath(int instanceIndex, LatencyPad &pad, float *const *in,
                                 float *const *out, int numChannels, int numSamples) noexcept {
     Instance &instance = instances_[static_cast<std::size_t>(instanceIndex)];
     Oversampler &oversampler = instance.oversampler;
+    // cpp-realtime-dsp NaN guard: a non-finite sample, or one large enough to overflow, would stay
+    // in the halfband state forever. The input is checked separately because a device that outputs
+    // 0 for it hides it from the output.
+    // 1x has no state of its own and stays bit-identical to the bare device.
+    const bool oversampled = oversampler.factor() != OversamplingFactor::x1;
+    if (oversampled && zeroUnusableInput(in, numChannels, numSamples)) {
+        ++guardResets_;
+    }
     const std::span<float *const> high = oversampler.upsample(in, numChannels, numSamples);
     instance.device->process(high.data(), static_cast<int>(high.size()),
                              numSamples * factorValue(oversampler.factor()));
     oversampler.downsample(out, numChannels, numSamples);
 
-    // cpp-realtime-dsp NaN guard: a non-finite sample would stay in the halfband state forever.
-    // 1x has no state of its own and stays bit-identical to the bare device.
-    if (oversampler.factor() != OversamplingFactor::x1 &&
-        !allFinite(out, numChannels, numSamples)) {
+    if (oversampled && !allFinite(out, numChannels, numSamples)) {
         oversampler.reset();
         for (int channel = 0; channel < numChannels; ++channel) {
             std::fill_n(out[channel], numSamples, 0.0f);

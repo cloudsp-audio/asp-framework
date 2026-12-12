@@ -75,7 +75,8 @@ class OversampledDevice final : public analog::DeviceProcessor {
     // LinearPhase: the FIR cascade's half length, 87..100; 0 at 1x).
     [[nodiscard]] int getTailSamples() const noexcept override;
     // Sum over the instances, plus this wrapper's own resets of a halfband path after a
-    // non-finite output.
+    // non-finite output and its repairs of non-finite or absurdly large
+    // input (one per path and block).
     [[nodiscard]] std::uint64_t getStageResetCount() const noexcept override;
 
     // Audio thread, or before prepare(). No-op if setting and latency equal the last request.
@@ -133,7 +134,7 @@ class OversampledDevice final : public analog::DeviceProcessor {
     void completeSwitch() noexcept;
 
     void processSegment(float *const *io, int numChannels, int numSamples) noexcept;
-    void runPath(int instance, LatencyPad &pad, const float *const *in, float *const *out,
+    void runPath(int instance, LatencyPad &pad, float *const *in, float *const *out,
                  int numChannels, int numSamples) noexcept;
     void mixFade(float *const *io, int numChannels, int numSamples) noexcept;
     void applyFadeOutIn(float *const *io, int numChannels, int numSamples) noexcept;
