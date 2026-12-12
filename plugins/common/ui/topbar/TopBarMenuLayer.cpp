@@ -37,12 +37,7 @@ void TopBarMenuLayer::show(std::unique_ptr<TopBarMenu> newMenu,
 
 void TopBarMenuLayer::showSubmenu(const MenuItem &opener,
                                   juce::Rectangle<int> openerArea) {
-  MenuSection section;
-  section.items = opener.children;
-  section.ticks = true;
-  std::vector<MenuSection> sections;
-  sections.push_back(std::move(section));
-  submenu = std::make_unique<TopBarMenu>(theme, std::move(sections),
+  submenu = std::make_unique<TopBarMenu>(theme, opener.submenu,
                                          [this] { close(); });
   addAndMakeVisible(*submenu);
   const int rightX = menu->getRight();

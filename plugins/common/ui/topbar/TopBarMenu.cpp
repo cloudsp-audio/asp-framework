@@ -79,7 +79,7 @@ int TopBarMenu::widestRow() const {
       const float text =
           fonts->textWidth(Weight::regular, metrics::fontSize, item.text);
       const int extra = (section.ticks ? presets::PresetLookAndFeel::tickWidth : 0) +
-                        (item.children.empty()
+                        (item.submenu.empty()
                              ? 0
                              : presets::PresetLookAndFeel::arrowWidth);
       width = std::max(width, 2 * padding + 2 * rowTextPadding + extra +
@@ -130,7 +130,8 @@ void TopBarMenu::layOut() {
       continue;
     if (hasNext)
       rules.push_back(static_cast<float>(y) + sectionGap / 2.0f);
-    y += sectionGap;
+    if (hasNext || footer.isNotEmpty())
+      y += sectionGap;
   }
   footerArea = {};
   if (footer.isNotEmpty()) {
@@ -182,7 +183,7 @@ void TopBarMenu::setHover(int index) {
 
 void TopBarMenu::showSubmenuFor(int index) {
   const auto &item = *slots[index].item;
-  if (!item.children.empty()) {
+  if (!item.submenu.empty()) {
     if (opened == index)
       return;
     opened = index;
@@ -235,7 +236,7 @@ void TopBarMenu::paintSlot(juce::Graphics &g, const Slot &slot,
               slot.area.getHeight()});
     textX += presets::PresetLookAndFeel::tickWidth;
   }
-  if (!slot.item->children.empty()) {
+  if (!slot.item->submenu.empty()) {
     g.setColour(ink);
     presets::PresetLookAndFeel::drawArrow(
         g, slot.area.withTrimmedLeft(slot.area.getWidth() - rowTextPadding -

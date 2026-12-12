@@ -278,30 +278,34 @@ void TopBar::openHamburgerMenu() {
                          bool closesMenu) {
     return MenuItem{std::move(text), {}, std::move(onChoose), closesMenu};
   };
-  const auto inert = [&action](juce::String text) {
-    return action(std::move(text), {}, false);
-  };
 
-  MenuItem scale = inert("UI Scale");
+  MenuSection scale;
+  scale.title = "UI Scale";
   for (const int percent : uiScaleChoices)
-    scale.children.push_back(
+    scale.items.push_back(
         {juce::String(percent) + "%",
          [this, percent] { return config.uiScalePercent() == percent; },
          [this, percent] { config.setUiScalePercent(percent); }, true});
 
-  MenuSection settings;
-  settings.items.push_back(std::move(scale));
+  MenuSection options;
   if (config.gpuAccelerationAvailable && config.gpuAccelerationAvailable())
-    settings.items.push_back(
+    options.items.push_back(
         {"GPU Acceleration", [this] { return config.gpuAcceleration(); },
          [this] { config.setGpuAcceleration(!config.gpuAcceleration()); }, true});
   if (config.animations && config.setAnimations)
-    settings.items.push_back(
+    options.items.push_back(
         {"Animations", [this] { return config.animations(); },
          [this] { config.setAnimations(!config.animations()); }, true});
-  settings.items.push_back(action(
+  options.items.push_back(action(
       ellipsis("Save Settings as Default"),
       [this] { confirmSaveStartupDefaults(); }, true));
+
+  // Every section keeps the tick column, so all labels line up with the ticked ones.
+  scale.ticks = options.ticks = true;
+  MenuItem settingsItem = action("Settings", {}, false);
+  settingsItem.submenu = {std::move(scale), std::move(options)};
+  MenuSection settings;
+  settings.items.push_back(std::move(settingsItem));
 
   MenuSection presetActions;
   presetActions.items.push_back(
@@ -324,24 +328,14 @@ void TopBar::openHamburgerMenu() {
         true));
   help.items.push_back(action(
       ellipsis("Report a Problem"), [this] { reportProblem(); }, true));
-  // Licences & Credits is reached from the About box.
+  // Check for Updates, GitHub and Licences & Credits are reached from the About box.
   help.items.push_back(
       action("About", [this] { openAbout(about::AboutOverlay::Page::about); }, true));
-  if (config.repositoryUrl.isNotEmpty())
-    help.items.push_back(
-        action(ellipsis("Check for Updates"), [this] { checkForUpdates(); }, true));
-  const auto addLink = [&](const juce::String &label, const juce::String &target) {
-    if (target.isNotEmpty())
-      help.items.push_back(action(label, [target] { about::openUrl(target); }, true));
-  };
-  addLink("Website", about::links::websiteUrl);
-  addLink(ellipsis("Support Development"), about::links::supportUrl);
+  help.items.push_back(action(
+      ellipsis("Support Development"), [] { about::openUrl(about::links::supportUrl); }, true));
 
-  std::vector<MenuSection> sections;
-  sections.push_back(std::move(settings));
-  sections.push_back(std::move(presetActions));
-  sections.push_back(std::move(help));
-  // Every section keeps the tick column, so all labels line up with the ticked ones.
+  std::vector<MenuSection> sections{std::move(settings), std::move(presetActions),
+                                    std::move(help)};
   for (auto &section : sections)
     section.ticks = true;
   const auto anchor = rightStrip.cellAreaInParent(1);
@@ -427,7 +421,7 @@ void TopBar::reportProblem() {
   about::openUrl(about::reportLink(repositoryLink("/issues/new"), title, body));
 }
 
-// Runs only from the menu item or the About box: nothing is sent at load or on a timer.
+// Runs only from the About box: nothing is sent at load or on a timer.
 void TopBar::checkForUpdates() {
   if (confirmOverlay == nullptr) {
     showDialogOverlay(presets::PresetDialog::notice(dialogLook.theme, "Check for Updates",
@@ -494,7 +488,7 @@ void TopBar::openAbout(about::AboutOverlay::Page page) {
   info.systemInfo = [this] { return systemInfoText(); };
   info.repositoryUrl = config.repositoryUrl;
   if (config.repositoryUrl.isNotEmpty())
-    info.onVersionClicked = [this] { checkForUpdates(); };
+    info.onCheckForUpdates = [this] { checkForUpdates(); };
   const juce::Component::SafePointer<TopBar> self(this);
   aboutOverlay = std::make_unique<about::AboutOverlay>(
       *host, dialogLook, std::move(info), page, [self] {

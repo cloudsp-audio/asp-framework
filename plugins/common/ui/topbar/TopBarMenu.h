@@ -8,13 +8,15 @@
 
 namespace analog::topbar {
 
+struct MenuSection;
+
 struct MenuItem {
   juce::String text;
   std::function<bool()> isSelected;
   std::function<void()> onChoose;
   bool closesMenu = false;
   // Non-empty: the row shows an arrow and opens these as a submenu on hover.
-  std::vector<MenuItem> children;
+  std::vector<MenuSection> submenu;
   // Optional second, smaller line under the text.
   juce::String hint;
 };

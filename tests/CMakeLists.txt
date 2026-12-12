@@ -13,7 +13,7 @@ target_link_libraries(asp_test_harness PUBLIC analog::core analog::shared_dsp Ca
 add_library(asp_test_juce INTERFACE)
 target_include_directories(asp_test_juce INTERFACE "${ASP_SHELL_DIR}/presets" "${ASP_SHELL_DIR}/settings")
 target_compile_definitions(asp_test_juce INTERFACE
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_STANDALONE_APPLICATION=1)
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=$<PLATFORM_ID:Linux> JUCE_LOAD_CURL_SYMBOLS_LAZILY=1 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_STANDALONE_APPLICATION=1)
 target_link_libraries(asp_test_juce INTERFACE juce::juce_audio_processors juce::juce_recommended_config_flags)
 
 function(asp_add_test name)

@@ -66,12 +66,17 @@ AboutOverlay::AboutOverlay(juce::Component &host, presets::PresetLookAndFeel &lo
   licenceText.setText(buildLicenceText(), juce::dontSendNotification);
   licenceText.moveCaretToTop(false);
 
+  updatesButton.onClick = [this] {
+    if (info.onCheckForUpdates)
+      info.onCheckForUpdates();
+  };
+  repositoryButton.onClick = [this] { openUrl(info.repositoryUrl); };
   copyButton.onClick = [this] { copyInfo(); };
   licencesButton.onClick = [this] { showPage(Page::licences); };
   backButton.onClick = [this] { showPage(Page::about); };
   closeButton.onClick = [this] { close(); };
   for (auto *child : std::initializer_list<juce::Component *>{
-           &licenceText, &copyButton, &licencesButton, &backButton, &closeButton})
+           &licenceText, &updatesButton, &repositoryButton, &copyButton, &licencesButton, &backButton, &closeButton})
     addChildComponent(*child);
 
   setBounds(host.getLocalBounds());
@@ -86,6 +91,9 @@ AboutOverlay::~AboutOverlay() { setLookAndFeel(nullptr); }
 void AboutOverlay::showPage(Page newPage) {
   page = newPage;
   const bool about = page == Page::about;
+  const bool hasRepository = info.repositoryUrl.isNotEmpty();
+  updatesButton.setVisible(about && hasRepository);
+  repositoryButton.setVisible(about && hasRepository);
   copyButton.setVisible(about);
   licencesButton.setVisible(about);
   licenceText.setVisible(!about);
@@ -131,7 +139,8 @@ void AboutOverlay::layoutAbout() {
   const juce::String copyrightStart = juce::String::fromUTF8("\xc2\xa9 2026 ");
   const juce::String copyright =
       copyrightStart + companyName + ". Free software under the GNU AGPL v3.";
-  const auto repositoryText = info.repositoryUrl.fromFirstOccurrenceOf("://", false, false);
+  const bool hasRepository = info.repositoryUrl.isNotEmpty();
+  const int buttonsHeight = hasRepository ? 2 * buttonHeight + gap : buttonHeight;
 
   struct Row {
     juce::String text;
@@ -142,8 +151,6 @@ void AboutOverlay::layoutAbout() {
   std::vector<Row> rows{{info.productName, fontOf(Weight::extraBold, 20.0f), gap, theme.dialogTitle},
                         {info.versionLine, body, 4, theme.dialogText},
                         {info.environmentLine, body, 2, theme.dialogText}};
-  if (repositoryText.isNotEmpty())
-    rows.push_back({repositoryText, body, 6, theme.active});
   rows.push_back({copyright, body, 14, theme.dialogText});
 
   std::vector<int> heights;
@@ -154,7 +161,7 @@ void AboutOverlay::layoutAbout() {
   }
   // The logo is the only thing given up when the editor is too short for it.
   const bool showMark =
-      3 * pad + markHeight + textHeight + buttonHeight <= getHeight() - 2 * edgeMargin;
+      3 * pad + markHeight + textHeight + buttonsHeight <= getHeight() - 2 * edgeMargin;
 
   blocks.clear();
   int y = pad;
@@ -171,7 +178,7 @@ void AboutOverlay::layoutAbout() {
   }
   y += pad;
   const int buttonY = y;
-  centreCard({0, 0, cardWidth, y + buttonHeight + pad});
+  centreCard({0, 0, cardWidth, y + buttonsHeight + pad});
 
   const auto origin = card.getPosition();
   markArea = relativeMark + origin;
@@ -193,11 +200,12 @@ void AboutOverlay::layoutAbout() {
   linkAreas.push_back({{copyrightArea.getCentreX() - textWidth(copyright) / 2 + textWidth(copyrightStart),
                     copyrightArea.getY(), textWidth(companyName), copyrightArea.getHeight()},
                    opens(links::websiteUrl)});
-  if (repositoryText.isNotEmpty())
-    linkAreas.push_back({lineArea(blocks[blocks.size() - 2]), opens(info.repositoryUrl)});
-  if (info.onVersionClicked)
-    linkAreas.push_back({lineArea(blocks[1]), info.onVersionClicked});
-  placeButtons({&copyButton, &licencesButton, &closeButton}, buttonY + origin.y);
+  if (info.onCheckForUpdates)
+    linkAreas.push_back({lineArea(blocks[1]), info.onCheckForUpdates});
+  if (hasRepository)
+    placeButtons({&updatesButton, &repositoryButton}, buttonY + origin.y);
+  placeButtons({&copyButton, &licencesButton, &closeButton},
+               buttonY + origin.y + buttonsHeight - buttonHeight);
 }
 
 void AboutOverlay::layoutLicences() {

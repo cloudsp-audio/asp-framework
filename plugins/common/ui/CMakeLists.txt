@@ -96,7 +96,7 @@ target_include_directories(analog_ui_shared PUBLIC
 target_compile_features(analog_ui_shared PUBLIC cxx_std_20)
 target_compile_definitions(analog_ui_shared PRIVATE ANALOG_PLUGIN_VERSION="${PROJECT_VERSION}")
 target_compile_definitions(analog_ui_shared PUBLIC
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=$<PLATFORM_ID:Linux> JUCE_LOAD_CURL_SYMBOLS_LAZILY=1 JUCE_VST3_CAN_REPLACE_VST2=0)
 # The oversampling menu must list the same factors as the DSP (plugins/common/dsp/CMakeLists.txt).
 if(DEFINED ANALOG_MAX_OVERSAMPLING)
     target_compile_definitions(analog_ui_shared PUBLIC ANALOG_MAX_OVERSAMPLING=${ANALOG_MAX_OVERSAMPLING})

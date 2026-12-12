@@ -9,9 +9,9 @@
 namespace analog::about {
 
 // Full-editor layer holding one card, either the About box or the scrollable
-// Licences & Credits text. The logo and company name open the website, the repository line
-// opens the repository, the version line can start the update check. Esc or a click outside the card closes it; the owner deletes it
-// after onClosed. Never a window of its own.
+// Licences & Credits text. The logo and company name open the website; the version line and
+// a button start the update check. Esc or a click outside the card closes it; the owner
+// deletes it after onClosed. Never a window of its own.
 class AboutOverlay : public juce::Component {
 public:
   enum class Page { about, licences };
@@ -21,10 +21,10 @@ public:
     juce::String versionLine;
     juce::String environmentLine;
     std::function<juce::String()> systemInfo;
-    // Shown as a link under the environment line; empty leaves the line out.
+    // Opened by the GitHub button; empty hides the GitHub and Check for Updates buttons.
     juce::String repositoryUrl;
-    // Called when the version line is clicked; empty leaves it plain text.
-    std::function<void()> onVersionClicked;
+    // Called by the Check for Updates button and the version line.
+    std::function<void()> onCheckForUpdates;
   };
 
   AboutOverlay(juce::Component &host, presets::PresetLookAndFeel &lookAndFeel,
@@ -71,6 +71,8 @@ private:
   juce::Rectangle<int> card;
   juce::Rectangle<int> markArea;
   juce::TextEditor licenceText;
+  juce::TextButton updatesButton{"Check for Updates"};
+  juce::TextButton repositoryButton{"GitHub"};
   juce::TextButton copyButton{"Copy Info"};
   juce::TextButton licencesButton{juce::String::fromUTF8("Licences & Credits")};
   juce::TextButton backButton{"Back"};

@@ -12,6 +12,20 @@ constexpr int stopWaitMs = 2000;
 constexpr int httpOk = 200;
 constexpr int httpNotFound = 404;
 
+// JUCE loads libcurl on first use on Linux and crashes if it is missing, so look for it first.
+bool networkAvailable() {
+#if JUCE_LINUX
+  juce::DynamicLibrary curl;
+  for (const auto *name : {"libcurl.so", "libcurl.so.4", "libcurl.so.3", "libcurl-gnutls.so.4",
+                           "libcurl-gnutls.so.3"})
+    if (curl.open(name))
+      return true;
+  return false;
+#else
+  return true;
+#endif
+}
+
 juce::Array<int> versionNumbers(const juce::String &version) {
   const auto digits =
       version.trim().trimCharactersAtStart("vV").upToFirstOccurrenceOf("-", false, false);
@@ -83,7 +97,7 @@ UpdateChecker::UpdateChecker(const juce::String &repository, const juce::String 
                              std::function<void(const UpdateResult &)> callback)
     : juce::Thread("Update check"), repositoryUrl(repository), runningVersion(version),
       onResult(std::move(callback)) {
-  if (const auto apiUrl = latestReleaseApiUrl(repositoryUrl); apiUrl.isNotEmpty()) {
+  if (const auto apiUrl = latestReleaseApiUrl(repositoryUrl); apiUrl.isNotEmpty() && networkAvailable()) {
     stream = std::make_unique<juce::WebInputStream>(juce::URL(apiUrl), false);
     stream->withConnectionTimeout(timeoutMs);
   }
